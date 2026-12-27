@@ -12,66 +12,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
-
-  <style>
-    body {
-      font-family: 'Montserrat', sans-serif;
-      background: #f4f6f8;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-
-    .game-card {
-      max-width: 520px;
-      width: 100%;
-      background: #fff;
-      border-radius: 12px;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.08);
-      padding: 2rem;
-      text-align: center;
-    }
-
-    canvas {
-      display: block;
-      margin: 1rem auto;
-      max-width: 300px;
-    }
-
-    h1 {
-      font-weight: 700 !important;
-      letter-spacing: 0.5px;
-    }
-
-    #result > div {
-      margin-top: 0.5rem;
-    }
-
-    #suggestionsBox {
-      z-index: 10;
-      max-height: 200px;
-      overflow-y: auto;
-      display: none;
-      text-align: left;
-    }
-  </style>
+  <link href="styles.css" rel="stylesheet">
 </head>
 <body>
-
   <div class="game-card">
     <h1 class="mb-1">CONTROLDLE.com</h1>
-    <p id="controldleUsername" class="text-muted mb-3"></p>
+    <p id="controldleUsername" class="text-muted mb-1"></p>
+    <p id="puzzleNumber" class="small text-muted mb-3"></p>
 
-    <p id="controldleScoreHistory" class="small mb-2"></p>
-    <canvas id="compositionChart" width="300" height="300"></canvas>
+    <canvas id="compositionChart" width="300" height="300" aria-label="Council composition chart"></canvas>
     <p id="clueText" class="mb-1"></p>
     <p id="typeText" class="mb-1"></p>
     <p id="spacingText" class="mb-1"></p>
 
     <div class="d-grid gap-2 mb-2">
       <div class="position-relative">
+        <label for="guessInput" class="visually-hidden">Council name</label>
         <input
           type="text"
           id="guessInput"
@@ -88,409 +44,66 @@
       <button type="button" id="submitButton" class="btn btn-primary">Submit</button>
     </div>
 
-    <div id="result" class="text-start small"></div>
+    <div id="result" class="text-start small" aria-live="polite"></div>
 
-    <div id="usernameSection" class="mt-3" style="display:none;">
-      <label for="usernameInput" class="form-label small mb-1">
-        Enter a username to save your score locally and on the leaderboard:
-      </label>
-      <div class="input-group input-group-sm">
-        <input type="text" id="usernameInput" class="form-control" placeholder="Username">
-        <button class="btn btn-outline-primary" type="button" id="saveScoreButton">Save score</button>
-      </div>
-      <div id="usernameMessage" class="small mt-1 text-muted"></div>
+    <section id="finishPanel" class="mt-3" hidden aria-live="polite">
+      <div id="finishCopy"></div>
+      <div id="newAchievements"></div>
+      <button type="button" id="shareButton" class="btn btn-primary btn-sm mt-2">Share result</button>
+      <div id="shareMessage" class="small mt-1 text-muted" role="status"></div>
+    </section>
+
+    <div class="mt-3">
+      <button id="achievementsButton" class="btn btn-sm btn-link" type="button">Achievements <span id="headerAchievementCount">0/12</span></button>
+      <button class="btn btn-sm btn-link" type="button" data-bs-toggle="collapse" data-bs-target="#profileStats" aria-expanded="false" aria-controls="profileStats">Statistics</button>
+    </div>
+    <div id="profileStats" class="collapse small">
+      <form id="usernameForm" class="mt-2">
+        <label for="usernameInput" class="form-label mb-1">Player name</label>
+        <div class="input-group input-group-sm">
+          <input type="text" id="usernameInput" class="form-control" placeholder="Enter your name" maxlength="40" autocomplete="nickname">
+          <button class="btn btn-outline-primary" type="submit">Save name</button>
+        </div>
+        <div id="usernameMessage" class="mt-1 text-muted" role="status"></div>
+      </form>
+      <div id="statsGrid" class="row row-cols-2 row-cols-sm-4 g-2 mt-1"></div>
+      <p id="controldleScoreHistory" class="mt-2 mb-0 text-break"></p>
     </div>
 
     <hr class="my-4">
 
-    <p class="small mx-auto" style="max-width: 320px; line-height: 1.6;">
-      Data sourced from
-      <a href="https://opencouncildata.co.uk" target="_blank" rel="noopener">Open Council Data UK</a>,
-      licensed under CC BY-SA 4.0. This game is a work in progress and now records final scores and
-      submission times anonymously or under a name of your choosing in a Google Sheet to track scores and to eventually build a future
-      leaderboard. No personal or device data is collected. Compositions accurate as of 1st June 2026.
-    </p>
+    <footer class="small text-muted">
+      <p class="mb-1">
+        Council data from <a href="https://opencouncildata.co.uk" target="_blank" rel="noopener">Open Council Data UK</a> (CC BY-SA 4.0).
+      </p>
+      <p class="mb-1">Compositions as of 1 June 2026.</p>
+      <p class="mb-0">Named scores are saved to a Google Sheet.</p>
+    </footer>
   </div>
 
-  <script>
-    let answer = null;
-    let allCouncils = [];
-    let round = 0;
-    let chart = null;
-    let finalScore = null;
-    let gameFinished = false;
-
-    const parties = [
-      'Conservative',
-      'Labour',
-      'Liberal Democrat',
-      'Green',
-      'Reform',
-      'SNP',
-      'Plaid',
-      'Other'
-    ];
-
-    const partyColours = [
-      '#0087DC',
-      '#E4003B',
-      '#FDBB30',
-      '#02A95B',
-      '#12B6CF',
-      '#FDF38E',
-      '#3F8428',
-      '#DCDCDC'
-    ];
-
-    function haversineDistance(lat1, lon1, lat2, lon2) {
-      const toRad = deg => deg * (Math.PI / 180);
-      const R = 3958.8;
-      const dLat = toRad(lat2 - lat1);
-      const dLon = toRad(lon2 - lon1);
-
-      const a =
-        Math.sin(dLat / 2) ** 2 +
-        Math.cos(toRad(lat1)) *
-        Math.cos(toRad(lat2)) *
-        Math.sin(dLon / 2) ** 2;
-
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return R * c;
-    }
-
-    function getDirection(fromLat, fromLon, toLat, toLon) {
-      const toRad = angle => angle * Math.PI / 180;
-      const toDeg = rad => rad * 180 / Math.PI;
-
-      const dLon = toRad(toLon - fromLon);
-      const lat1 = toRad(fromLat);
-      const lat2 = toRad(toLat);
-
-      const y = Math.sin(dLon) * Math.cos(lat2);
-      const x =
-        Math.cos(lat1) * Math.sin(lat2) -
-        Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-
-      let angle = toDeg(Math.atan2(y, x));
-      angle = (angle + 360) % 360;
-
-      if (angle >= 337.5 || angle < 22.5) return '⬆️';
-      if (angle < 67.5) return '↗️';
-      if (angle < 112.5) return '➡️';
-      if (angle < 157.5) return '↘️';
-      if (angle < 202.5) return '⬇️';
-      if (angle < 247.5) return '↙️';
-      if (angle < 292.5) return '⬅️';
-      if (angle < 337.5) return '↖️';
-      return '❓';
-    }
-
-    function appendResult(html) {
-      const resultBox = document.getElementById('result');
-      const div = document.createElement('div');
-      div.innerHTML = html;
-      resultBox.appendChild(div);
-    }
-
-    function updateScoreDisplay() {
-      const scores = JSON.parse(localStorage.getItem('controldleScore')) || [];
-      document.getElementById('controldleScoreHistory').textContent =
-        scores.length ? `Previous scores: ${scores.join(', ')}` : 'Previous scores: none yet';
-    }
-
-    function updateUsernameDisplay() {
-      const username = localStorage.getItem('username') || 'Guest';
-      document.getElementById('controldleUsername').innerHTML =
-        `Welcome back, ${username} - v0.9.8`;
-    }
-
-    function showUsernameSection() {
-      const section = document.getElementById('usernameSection');
-      const input = document.getElementById('usernameInput');
-      const stored = localStorage.getItem('username') || '';
-
-      if (stored && !input.value) {
-        input.value = stored;
-      }
-
-      section.style.display = 'block';
-    }
-
-    function lockGame() {
-      gameFinished = true;
-      document.getElementById('guessInput').disabled = true;
-      document.getElementById('submitButton').disabled = true;
-      hideSuggestions();
-    }
-
-    function submitUsername() {
-      const input = document.getElementById('usernameInput');
-      const msg = document.getElementById('usernameMessage');
-      const name = input.value.trim();
-
-      if (!name) {
-        msg.textContent = 'Please enter a username before saving your score.';
-        return;
-      }
-
-      if (finalScore === null) {
-        msg.textContent = 'No finished game to save yet.';
-        return;
-      }
-
-      localStorage.setItem('username', name);
-      updateUsernameDisplay();
-      saveControldleScore(finalScore);
-      msg.textContent = 'Score saved.';
-    }
-
-    function saveControldleScore(value) {
-      const scores = JSON.parse(localStorage.getItem('controldleScore')) || [];
-      scores.push(value);
-      localStorage.setItem('controldleScore', JSON.stringify(scores));
-      updateScoreDisplay();
-
-      const username = localStorage.getItem('username') || 'Guest';
-
-      fetch('https://script.google.com/macros/s/AKfycbyRsgWrplcPex4jcZXh0zYqEuo2dfdfwicfafEX3m_ll27HfQv3HC0PGL0BpaOiBt-GRw/exec', {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ username, score: value })
-      }).catch(() => {
-        console.log('Score upload failed, but local save still worked.');
-      });
-    }
-
-    function createChart(showDetails = false) {
-      if (!answer) return;
-
-      const values = parties.map(p => Number(answer[p]) || 0);
-
-      if (chart) {
-        chart.destroy();
-      }
-
-      chart = new Chart(document.getElementById('compositionChart'), {
-        type: 'pie',
-        data: {
-          labels: showDetails ? parties : values.map(() => ''),
-          datasets: [{
-            data: values,
-            backgroundColor: partyColours,
-            borderColor: '#ffffff',
-            borderWidth: 2
-          }]
-        },
-        options: {
-          responsive: false,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: { enabled: showDetails }
-          }
-        }
-      });
-    }
-
-    function showSuggestions(text) {
-      const box = document.getElementById('suggestionsBox');
-      const query = text.trim().toLowerCase();
-
-      if (!query || !allCouncils.length) {
-        hideSuggestions();
-        return;
-      }
-
-      const matches = allCouncils
-        .filter(c => c.Council && c.Council.toLowerCase().includes(query))
-        .slice(0, 20);
-
-      if (!matches.length) {
-        hideSuggestions();
-        return;
-      }
-
-      box.innerHTML = '';
-
-      matches.forEach(council => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'list-group-item list-group-item-action';
-        button.textContent = council.Council;
-        button.addEventListener('click', () => {
-          selectSuggestion(council.Council);
-        });
-        box.appendChild(button);
-      });
-
-      box.style.display = 'block';
-    }
-
-    function selectSuggestion(name) {
-      const input = document.getElementById('guessInput');
-      if (input) {
-        input.value = name;
-        input.focus();
-      }
-      hideSuggestions();
-    }
-
-    function hideSuggestions() {
-      const box = document.getElementById('suggestionsBox');
-      box.style.display = 'none';
-      box.innerHTML = '';
-    }
-
-    function revealClues() {
-      const values = parties.map(p => Number(answer[p]) || 0);
-
-      if (round === 1) {
-        createChart(false);
-      }
-
-      if (round === 1) {
-        document.getElementById('clueText').textContent = `Composition: ${values.join(', ')}`;
-        createChart(true);
-      }
-
-      if (round === 2) {
-        document.getElementById('typeText').textContent = `Type: ${answer.Type || ''}`;
-      }
-
-      if (round === 3) {
-        document.getElementById('spacingText').textContent = `Spacing: ${answer.Spacing || ''}`;
-      }
-    }
-
-    function checkGuess() {
-      if (gameFinished) return;
-
-      hideSuggestions();
-
-      const inputElement = document.getElementById('guessInput');
-      const inputRaw = inputElement.value.trim();
-      const input = inputRaw.toLowerCase();
-
-      if (!input) {
-        appendResult('Please enter a council name.');
-        return;
-      }
-
-      if (!answer) {
-        appendResult('Still loading data...');
-        return;
-      }
-
-      const guessed = allCouncils.find(
-        entry => entry.Council && entry.Council.toLowerCase() === input
-      );
-
-      if (!guessed) {
-        appendResult(`❌ <strong>${inputRaw}</strong> - Not found.`);
-        return;
-      }
-
-      round += 1;
-      revealClues();
-
-      if (input === answer.Council.toLowerCase()) {
-        appendResult(`✅ <strong>${inputRaw}</strong> - Correct!`);
-        finalScore = round;
-        lockGame();
-        showUsernameSection();
-        return;
-      }
-
-      const distance = haversineDistance(
-        Number(guessed.Lat),
-        Number(guessed.Long),
-        Number(answer.Lat),
-        Number(answer.Long)
-      ).toFixed(0);
-
-      const direction = getDirection(
-        Number(guessed.Lat),
-        Number(guessed.Long),
-        Number(answer.Lat),
-        Number(answer.Long)
-      );
-
-      appendResult(`❌ <strong>${inputRaw}</strong> - ${distance} miles away ${direction}`);
-
-      if (round >= 6) {
-        appendResult(`🚫 GAME OVER. You've been Unitarised.`);
-        finalScore = 'X';
-        lockGame();
-        showUsernameSection();
-      }
-
-      inputElement.value = '';
-    }
-
-    function initGame(data) {
-      allCouncils = data;
-
-      const now = new Date();
-      const today =
-        String(now.getMonth() + 1).padStart(2, '0') + '/' +
-        String(now.getDate()).padStart(2, '0') + '/' +
-        now.getFullYear();
-
-      const todaysCouncils = data.filter(entry => entry.Date === today);
-
-      if (!todaysCouncils.length) {
-        document.getElementById('clueText').textContent = "No council found for today's date.";
-        return;
-      }
-
-      answer = todaysCouncils[Math.floor(Math.random() * todaysCouncils.length)];
-      createChart(false);
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      updateUsernameDisplay();
-      updateScoreDisplay();
-
-      const guessInput = document.getElementById('guessInput');
-      const submitButton = document.getElementById('submitButton');
-      const saveScoreButton = document.getElementById('saveScoreButton');
-
-      guessInput.addEventListener('input', e => {
-        showSuggestions(e.target.value);
-      });
-
-      guessInput.addEventListener('keydown', e => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          checkGuess();
-        }
-      });
-
-      submitButton.addEventListener('click', checkGuess);
-      saveScoreButton.addEventListener('click', submitUsername);
-
-      document.addEventListener('click', e => {
-        const inputWrapper = document.querySelector('.position-relative');
-        if (inputWrapper && !inputWrapper.contains(e.target)) {
-          hideSuggestions();
-        }
-      });
-
-      fetch('councils.json')
-        .then(res => {
-          if (!res.ok) {
-            throw new Error('Failed to load councils.json');
-          }
-          return res.json();
-        })
-        .then(initGame)
-        .catch(() => {
-          document.getElementById('clueText').textContent = 'Error loading data.';
-        });
-    });
-  </script>
+  <div class="modal fade" id="achievementsModal" tabindex="-1" aria-labelledby="achievementsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="achievementsTitle">Achievements</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <strong id="achievementCount">0/12</strong>
+          <div id="achievementMeter" class="progress mt-1 mb-3" role="progressbar" aria-label="Achievement completion" aria-valuenow="0" aria-valuemin="0" aria-valuemax="12">
+            <div id="achievementProgress" class="progress-bar"></div>
+          </div>
+          <section id="achievementDetail" class="border rounded p-3 mb-3 small" tabindex="-1" aria-labelledby="achievementDetailTitle" hidden>
+            <h3 id="achievementDetailTitle" class="h6 fw-bold"></h3>
+            <div id="achievementDetailBody"></div>
+          </section>
+          <div id="achievementGrid" class="achievement-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
