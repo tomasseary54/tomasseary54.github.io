@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'Controldle Title';
+  src: url('controldle.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 body {
   font-family: 'Montserrat', sans-serif;
   background: #f4f6f8;
@@ -24,8 +32,10 @@ canvas {
   max-width: 300px;
 }
 
-h1 {
-  font-weight: 700 !important;
+.site-title {
+  font-family: 'Controldle Title', 'Montserrat', sans-serif;
+  font-weight: 400;
+  font-size: clamp(2rem, 11vw, 3.5rem);
   letter-spacing: 0.5px;
 }
 

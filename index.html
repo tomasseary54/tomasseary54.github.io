@@ -4,6 +4,16 @@
   <meta charset="UTF-8">
   <title>Controldle</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Guess the UK local authority from its political composition. A new council every day, six guesses to find it.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://www.controldle.com/">
+  <meta property="og:title" content="Controldle">
+  <meta property="og:description" content="Guess the UK local authority from its political composition. A new council every day, six guesses to find it.">
+  <meta property="og:image" content="https://www.controldle.com/share-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Controldle wordmark and multicoloured pie chart logo">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
 
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -16,7 +26,7 @@
 </head>
 <body>
   <div class="game-card">
-    <h1 class="mb-1">CONTROLDLE.com</h1>
+    <h1 class="site-title mb-1">controldle</h1>
     <p id="controldleUsername" class="text-muted mb-1"></p>
     <p id="puzzleNumber" class="small text-muted mb-3"></p>
 
@@ -28,16 +38,22 @@
     <div class="d-grid gap-2 mb-2">
       <div class="position-relative">
         <label for="guessInput" class="visually-hidden">Council name</label>
-          <input
+        <input
           type="text"
           id="guessInput"
           class="form-control"
           placeholder="Enter council name"
           autocomplete="off"
-            disabled
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="suggestionsBox"
+          disabled
         />
         <div
           id="suggestionsBox"
+          role="listbox"
+          aria-label="Council suggestions"
           class="list-group position-absolute w-100">
         </div>
       </div>
@@ -73,10 +89,16 @@
           <input type="text" id="usernameInput" class="form-control" placeholder="Enter your name" maxlength="40" autocomplete="nickname">
           <button class="btn btn-outline-primary" type="submit">Save name</button>
         </div>
+        <p class="text-muted mt-1 mb-0">Personal stats and achievements are saved in this browser.</p>
         <div id="usernameMessage" class="mt-1 text-muted" role="status"></div>
       </form>
-      <div id="statsGrid" class="row row-cols-2 row-cols-sm-4 g-2 mt-1"></div>
+      <div id="statsGrid" class="row row-cols-2 row-cols-sm-3 g-2 mt-1"></div>
+      <section id="scoreDistribution" class="mt-3" aria-labelledby="distributionTitle" hidden>
+        <h2 id="distributionTitle" class="h6">Score breakdown</h2>
+        <dl id="scoreDistributionList" class="d-flex justify-content-between mb-0"></dl>
+      </section>
       <p id="controldleScoreHistory" class="mt-2 mb-0 text-break"></p>
+      <p id="legacyScoreHistory" class="mt-2 mb-0 text-break" hidden></p>
     </div>
 
     <hr class="my-4">
@@ -86,7 +108,8 @@
         Council data from <a href="https://opencouncildata.co.uk" target="_blank" rel="noopener">Open Council Data UK</a> (CC BY-SA 4.0).
       </p>
       <p class="mb-1">Compositions as of 1 June 2026.</p>
-      <p class="mb-0">Named scores are saved to a Google Sheet.</p>
+      <p class="mb-1">Named scores are saved to a Google Sheet.</p>
+      <p class="mb-0">Title font uses Office for National Statistics data under <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">OGL v3.0</a>. Contains OS data © Crown copyright and database right 2025.</p>
     </footer>
   </div>
 

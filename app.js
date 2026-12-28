@@ -1,9 +1,10 @@
 'use strict';
 
-const APP_VERSION='0.9.17';
+const APP_VERSION='0.9.18';
 const START_DATE='2025-06-09';
 const SHARE_URL='https://controldle.com';
 const RESULTS_KEY='controldle2.results';
+const LEGACY_HISTORY_KEY = 'controldle2.legacyHistory';
 const UNLOCKS_KEY='controldle2.unlocks';
 const DAILY_KEY_PREFIX='controldle2.daily.';
 const SCORE_ENDPOINT='https://script.google.com/macros/s/AKfycbyRsgWrplcPex4jcZXh0zYqEuo2dfdfwicfafEX3m_ll27HfQv3HC0PGL0BpaOiBt-GRw/exec';
@@ -29,6 +30,7 @@ const achievements=[
 let answer=null,allCouncils=[],round=0,chart=null,finalScore=null,gameFinished=false,newlyUnlocked=[];
 let guessHistory = [];
 let yesterdayRequest;
+let activeSuggestion = -1;
 let currentDay=getLondonDay();
 
 function dailyKey() {
@@ -105,7 +107,7 @@ function saveResult(score,name){
   const results=readJSON(RESULTS_KEY,[]);
   if(results.some(item=>item.player===player&&item.puzzle===currentDay.puzzle))return{saved:false,fresh:syncPermanentUnlocks(cleanName)};
   results.push({player,displayName:cleanName,puzzle:currentDay.puzzle,date:currentDay.iso,score,completedAt:new Date().toISOString()});writeJSON(RESULTS_KEY,results);
-  const fresh=syncPermanentUnlocks(cleanName),legacy=readJSON('controldleScore',[]);legacy.push(score);writeJSON('controldleScore',legacy);
+  const fresh=syncPermanentUnlocks(cleanName);
   fetch(SCORE_ENDPOINT,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({username:cleanName,normalizedUsername:player,score,puzzle:currentDay.puzzle,puzzleDate:currentDay.iso})}).catch(()=>console.info('Remote score upload failed; the local result is safe.'));
   return{saved:true,fresh};
 }
@@ -218,14 +220,60 @@ function submitUsername(event){
   else{syncPermanentUnlocks(name);el('usernameMessage').textContent='Name saved.'}
   updateProfileUI();
 }
+function getLegacyHistory() {
+  const saved = readJSON(LEGACY_HISTORY_KEY, null);
+  if (saved !== null) return saved;
+
+  const original = readJSON('controldleScore', []);
+  const dated = readJSON(RESULTS_KEY, []).map(result => String(result.score));
+  const offset = original.length - dated.length;
+  const matchesDatedTail = offset >= 0 && dated.every((score, index) => score === String(original[offset + index]));
+  const legacy = matchesDatedTail ? original.slice(0, offset) : original;
+  writeJSON(LEGACY_HISTORY_KEY, legacy);
+  return legacy;
+}
+function calculateStreaks(results, puzzle) {
+  let best = 0;
+  let run = 0;
+  let last = null;
+  for (const result of results) {
+    run = result.puzzle === last + 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    last = result.puzzle;
+  }
+  const current = last === puzzle || last === puzzle - 1 ? run : 0;
+  return {current, best};
+}
 function updateProfileUI(){
   const name=getPlayerName();el('controldleUsername').textContent=`Welcome back, ${name || 'Guest'} - v${APP_VERSION}`;el('usernameInput').value=name;
   const results=getPlayerResults(name),unlocks=getPlayerUnlocks(name),wins=results.filter(item=>item.score!=='X');
-  const currentStreak=(()=>{if(!results.length)return 0;let streak=1;for(let i=results.length-1;i>0&&results[i].puzzle===results[i-1].puzzle+1;i-=1)streak+=1;return streak})();
+  const streaks = calculateStreaks(results, currentDay.puzzle);
   const average=wins.length?(wins.reduce((sum,item)=>sum+Number(item.score),0)/wins.length).toFixed(1):'-';
-  el('statsGrid').innerHTML=[[results.length,'Played'],[wins.length,'Solved'],[currentStreak,'Day streak'],[average,'Win average']].map(([value,label])=>`<div class="col"><strong class="d-block">${value}</strong><span class="text-muted">${label}</span></div>`).join('');
-  const datedHistory=results.slice(-12).map(item=>item.score).join(', '),legacy=readJSON('controldleScore',[]);
-  el('controldleScoreHistory').textContent=datedHistory?`Recent results: ${datedHistory}`:(legacy.length?`Legacy score history retained: ${legacy.join(', ')}`:'No saved results yet.');
+  const stats = [[results.length, 'Played'], [wins.length, 'Solved'], [average, 'Win average'],
+    [streaks.current, 'Current streak'], [streaks.best, 'Best streak']];
+  el('statsGrid').innerHTML = stats.map(([value, label]) =>
+    `<div class="col"><strong class="d-block">${value}</strong><span class="text-muted">${label}</span></div>`
+  ).join('');
+
+  const counts = new Map([1, 2, 3, 4, 5, 6, 'X'].map(score => [String(score), 0]));
+  for (const result of results) {
+    const score = String(result.score);
+    if (counts.has(score)) counts.set(score, counts.get(score) + 1);
+  }
+  el('scoreDistribution').hidden = !results.length;
+  el('scoreDistributionList').innerHTML = [...counts].map(([score, count]) =>
+    `<div><dt>${score}</dt><dd class="mb-0">${count}</dd></div>`
+  ).join('');
+
+  const legacy = getLegacyHistory();
+  const history = el('controldleScoreHistory');
+  history.hidden = !results.length && legacy.length > 0;
+  history.textContent = results.length
+    ? `Recent results: ${results.slice(-12).map(result => result.score).join(', ')}`
+    : 'No saved results yet.';
+  const legacyHistory = el('legacyScoreHistory');
+  legacyHistory.hidden = !legacy.length;
+  legacyHistory.textContent = legacy.length ? `Older scores on this browser: ${legacy.join(', ')}` : '';
   el('headerAchievementCount').textContent=`${Object.keys(unlocks).length}/12`;renderAchievements();
 }
 function renderAchievements(){
@@ -315,12 +363,78 @@ function checkGuess() {
   else updateAttempts();
 }
 function escapeHTML(value){const div=document.createElement('div');div.textContent=value;return div.innerHTML}
-function showSuggestions(value){
-  const query=value.trim().toLocaleLowerCase('en-GB');if(!query){hideSuggestions();return}
-  const matches=allCouncils.filter(item=>item.Council?.toLocaleLowerCase('en-GB').includes(query)).slice(0,20);if(!matches.length){hideSuggestions();return}
-  el('suggestionsBox').innerHTML='';matches.forEach(item=>{const button=document.createElement('button');button.type='button';button.className='list-group-item list-group-item-action';button.textContent=item.Council;button.addEventListener('click',()=>{el('guessInput').value=item.Council;el('guessInput').focus();hideSuggestions()});el('suggestionsBox').appendChild(button)});el('suggestionsBox').style.display='block';
+function showSuggestions(value) {
+  hideSuggestions();
+  const query = value.trim().toLocaleLowerCase('en-GB');
+  if (!query) return;
+
+  const names = new Set(allCouncils.map(item => item.Council).filter(Boolean));
+  const matches = [...names].filter(name => name.toLocaleLowerCase('en-GB').includes(query)).slice(0, 20);
+  if (!matches.length) return;
+
+  const box = el('suggestionsBox');
+  matches.forEach((name, index) => {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.tabIndex = -1;
+    option.className = 'list-group-item list-group-item-action';
+    option.id = `councilOption${index}`;
+    option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', 'false');
+    option.textContent = name;
+    option.addEventListener('click', () => selectSuggestion(option));
+    box.appendChild(option);
+  });
+  box.style.display = 'block';
+  el('guessInput').setAttribute('aria-expanded', 'true');
 }
-function hideSuggestions(){el('suggestionsBox').style.display='none';el('suggestionsBox').innerHTML=''}
+function selectSuggestion(option) {
+  const input = el('guessInput');
+  input.value = option.textContent;
+  input.focus();
+  hideSuggestions();
+}
+function hideSuggestions() {
+  const input = el('guessInput');
+  const box = el('suggestionsBox');
+  activeSuggestion = -1;
+  input.setAttribute('aria-expanded', 'false');
+  input.removeAttribute('aria-activedescendant');
+  box.style.display = 'none';
+  box.replaceChildren();
+}
+function handleGuessKey(event) {
+  if (event.isComposing) return;
+  const input = el('guessInput');
+  const box = el('suggestionsBox');
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (!box.children.length) showSuggestions(input.value);
+    const options = Array.from(box.children);
+    if (!options.length) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    activeSuggestion = activeSuggestion < 0
+      ? (step === 1 ? 0 : options.length - 1)
+      : (activeSuggestion + step + options.length) % options.length;
+    options.forEach((option, index) => {
+      const active = index === activeSuggestion;
+      option.classList.toggle('active', active);
+      option.setAttribute('aria-selected', String(active));
+    });
+    input.setAttribute('aria-activedescendant', options[activeSuggestion].id);
+    options[activeSuggestion].scrollIntoView({block: 'nearest'});
+  } else if (event.key === 'Escape' && box.children.length) {
+    event.preventDefault();
+    hideSuggestions();
+  } else if (event.key === 'Tab') {
+    hideSuggestions();
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    const option = box.children[activeSuggestion];
+    if (option) selectSuggestion(option);
+    else checkGuess();
+  }
+}
 function initGame() {
   yesterdayRequest?.abort();
   if (chart) {
@@ -375,7 +489,7 @@ function refreshDay() {
 document.addEventListener('DOMContentLoaded',()=>{
   el('puzzleNumber').textContent=`#${currentDay.puzzle}`;updateProfileUI();
   el('guessInput').addEventListener('input',event=>showSuggestions(event.target.value));
-  el('guessInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();checkGuess()}});
+  el('guessInput').addEventListener('keydown', handleGuessKey);
   el('submitButton').addEventListener('click',checkGuess);el('usernameForm').addEventListener('submit',submitUsername);el('shareButton').addEventListener('click',shareResult);
   el('achievementsButton').addEventListener('click',()=>bootstrap.Modal.getOrCreateInstance(el('achievementsModal')).show());
   const help = el('helpModal');
