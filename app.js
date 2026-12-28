@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='0.9.16';
+const APP_VERSION='0.9.17';
 const START_DATE='2025-06-09';
 const SHARE_URL='https://controldle.com';
 const RESULTS_KEY='controldle2.results';
@@ -222,7 +222,7 @@ function updateProfileUI(){
   const name=getPlayerName();el('controldleUsername').textContent=`Welcome back, ${name || 'Guest'} - v${APP_VERSION}`;el('usernameInput').value=name;
   const results=getPlayerResults(name),unlocks=getPlayerUnlocks(name),wins=results.filter(item=>item.score!=='X');
   const currentStreak=(()=>{if(!results.length)return 0;let streak=1;for(let i=results.length-1;i>0&&results[i].puzzle===results[i-1].puzzle+1;i-=1)streak+=1;return streak})();
-  const average=wins.length?(wins.reduce((sum,item)=>sum+Number(item.score),0)/wins.length).toFixed(1):'—';
+  const average=wins.length?(wins.reduce((sum,item)=>sum+Number(item.score),0)/wins.length).toFixed(1):'-';
   el('statsGrid').innerHTML=[[results.length,'Played'],[wins.length,'Solved'],[currentStreak,'Day streak'],[average,'Win average']].map(([value,label])=>`<div class="col"><strong class="d-block">${value}</strong><span class="text-muted">${label}</span></div>`).join('');
   const datedHistory=results.slice(-12).map(item=>item.score).join(', '),legacy=readJSON('controldleScore',[]);
   el('controldleScoreHistory').textContent=datedHistory?`Recent results: ${datedHistory}`:(legacy.length?`Legacy score history retained: ${legacy.join(', ')}`:'No saved results yet.');
@@ -282,12 +282,12 @@ function renderGuess(guessed) {
   revealClues();
   const name = escapeHTML(guessed.Council);
   if (guessed === answer) {
-    appendResult(`✅ <strong>${name}</strong> — correct!`);
+    appendResult(`✅ <strong>${name}</strong> - correct!`);
     return round;
   }
   const distance = haversineDistance(+guessed.Lat, +guessed.Long, +answer.Lat, +answer.Long).toFixed(0);
   const direction = getDirection(+guessed.Lat, +guessed.Long, +answer.Lat, +answer.Long);
-  appendResult(`❌ <strong>${name}</strong> — ${distance} miles away ${direction}`);
+  appendResult(`❌ <strong>${name}</strong> - ${distance} miles away ${direction}`);
   return round === 6 ? 'X' : null;
 }
 function checkGuess() {
