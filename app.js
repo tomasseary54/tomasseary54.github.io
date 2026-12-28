@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='0.9.14';
+const APP_VERSION='0.9.16';
 const START_DATE='2025-06-09';
 const SHARE_URL='https://controldle.com';
 const RESULTS_KEY='controldle2.results';
@@ -239,13 +239,14 @@ function renderAchievements(){
     const unlocked=Boolean(unlocks[item.id]),progress=state.progress[item.id];
     const button=document.createElement('button');
     button.type='button';
-    button.className=`btn btn-outline-secondary d-flex align-items-start gap-2 text-start achievement-card${unlocked?'':' locked'}`;
+    button.className=`btn btn-outline-secondary d-flex align-items-start gap-2 text-start achievement-card ${unlocked ? 'is-unlocked' : 'locked'}`;
     button.innerHTML=`<span class="achievement-icon fs-4" aria-hidden="true">${item.emoji}</span><span><strong class="d-block">${item.name}</strong><span class="d-block small">${item.requirement}</span><span class="d-block small mt-1">${unlocked?'Unlocked':`${progress.value}/${progress.target}`}</span></span>`;
     button.addEventListener('click',()=>showAchievementDetail(item,unlocks[item.id],progress));
     el('achievementGrid').appendChild(button);
   });
 }
 function showAchievementDetail(item,unlockDate,progress){
+  el('achievementDetail').classList.toggle('is-unlocked', Boolean(unlockDate));
   el('achievementDetailTitle').textContent=item.name;
   el('achievementDetailBody').innerHTML=`<p>${item.requirement}</p><p class="mb-0"><strong>Progress: ${unlockDate ? progress.target : progress.value}/${progress.target}</strong>${unlockDate ? ` · Unlocked ${formatDate(unlockDate)}` : ''}</p>`;
   el('achievementDetail').hidden=false;

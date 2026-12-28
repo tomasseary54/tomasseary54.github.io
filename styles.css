@@ -52,6 +52,25 @@ h1 {
   opacity: .45;
 }
 
+.achievement-card.is-unlocked {
+  --bs-btn-color: #493000;
+  --bs-btn-bg: #fff2c1;
+  --bs-btn-border-color: #a9750a;
+  --bs-btn-hover-color: var(--bs-btn-color);
+  --bs-btn-hover-bg: #ffe7a0;
+  --bs-btn-hover-border-color: var(--bs-btn-border-color);
+  --bs-btn-focus-shadow-rgb: 169, 117, 10;
+  --bs-btn-active-color: var(--bs-btn-color);
+  --bs-btn-active-bg: #ffdc80;
+  --bs-btn-active-border-color: var(--bs-btn-border-color);
+}
+
+#achievementDetail.is-unlocked {
+  --bs-border-color: #a9750a;
+  background-color: #fff2c1;
+  color: #493000;
+}
+
 .unlocked-banner {
   animation: celebrate .65s ease both;
 }

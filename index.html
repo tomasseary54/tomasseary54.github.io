@@ -91,19 +91,26 @@
   </div>
 
   <div class="modal fade" id="helpModal" tabindex="-1" aria-labelledby="helpTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
           <h2 class="modal-title fs-5" id="helpTitle">How to play</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <p>Guess the UK local authority from its political composition. You have six guesses.</p>
+          <p class="fw-semibold">Guess the UK local authority from its political composition. You have six guesses.</p>
           <ul>
             <li>The pie chart shows how the council’s seats are split by party.</li>
             <li>Each wrong guess shows how far away the mystery council is and which direction it lies from your guess.</li>
             <li>Your first three wrong guesses reveal one extra clue each: seat counts by party, council type, then the pattern of letters in its name.</li>
           </ul>
+          <h3 class="h6 fw-bold mt-4">Example</h3>
+          <div class="rounded border bg-light p-3 mb-2 small">
+            <p class="mb-1"><span aria-hidden="true">❌</span> <strong>Worthing</strong> — 18 miles away <span aria-hidden="true">➡️</span><span class="visually-hidden">, east</span></p>
+            <p class="mb-0"><strong>Seats:</strong> Labour 8 · Liberal Democrat 14 · Green 18 · Other 1</p>
+          </div>
+          <p class="small">The mystery council is 18 miles east of Worthing. Since this was the first wrong guess, you also get the seat counts by party.</p>
+          <hr>
           <p class="mb-0">Everyone gets the same council each day. A new puzzle starts at midnight UK time.</p>
         </div>
         <div class="modal-footer">
