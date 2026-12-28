@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='0.9.22';
+const APP_VERSION='0.9.23';
 const START_DATE='2025-06-09';
 const SHARE_URL='https://controldle.com';
 const RESULTS_KEY='controldle2.results';
