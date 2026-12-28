@@ -39,6 +39,55 @@ canvas {
   letter-spacing: 0.5px;
 }
 
+.title-wordmark {
+  display: inline-flex;
+}
+
+.title-letter {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.title-letter::before,
+.title-letter > span {
+  grid-area: 1 / 1;
+}
+
+.title-letter::before {
+  content: attr(data-letter);
+  font-family: 'Montserrat', sans-serif;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .title-letter {
+    --swap-delay: calc(1.35s + var(--swap-order) * 180ms);
+  }
+
+  .title-letter::before {
+    animation: title-type 1ms step-end calc(var(--type-order) * 90ms) both,
+      title-fade-out 480ms ease-in-out var(--swap-delay) both;
+  }
+
+  .title-letter > span {
+    animation: title-fade-in 480ms ease-in-out var(--swap-delay) both;
+  }
+}
+
+@keyframes title-type {
+  to { visibility: visible; }
+}
+
+@keyframes title-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes title-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 #result > div {
   margin-top: 0.5rem;
 }

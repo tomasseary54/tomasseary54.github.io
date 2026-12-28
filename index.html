@@ -22,11 +22,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="controldle.ttf" as="font" type="font/ttf" crossorigin>
   <link href="styles.css" rel="stylesheet">
 </head>
 <body>
   <div class="game-card">
-    <h1 class="site-title mb-1">controldle</h1>
+    <h1 class="site-title mb-1" aria-label="Controldle">
+      <span class="title-wordmark" aria-hidden="true">
+        <span class="title-letter" data-letter="c" style="--type-order:0; --swap-order:4"><span>c</span></span>
+        <span class="title-letter" data-letter="o" style="--type-order:1; --swap-order:1"><span>o</span></span>
+        <span class="title-letter" data-letter="n" style="--type-order:2; --swap-order:7"><span>n</span></span>
+        <span class="title-letter" data-letter="t" style="--type-order:3; --swap-order:3"><span>t</span></span>
+        <span class="title-letter" data-letter="r" style="--type-order:4; --swap-order:9"><span>r</span></span>
+        <span class="title-letter" data-letter="o" style="--type-order:5; --swap-order:6"><span>o</span></span>
+        <span class="title-letter" data-letter="l" style="--type-order:6; --swap-order:0"><span>l</span></span>
+        <span class="title-letter" data-letter="d" style="--type-order:7; --swap-order:8"><span>d</span></span>
+        <span class="title-letter" data-letter="l" style="--type-order:8; --swap-order:2"><span>l</span></span>
+        <span class="title-letter" data-letter="e" style="--type-order:9; --swap-order:5"><span>e</span></span>
+      </span>
+    </h1>
     <p id="controldleUsername" class="text-muted mb-1"></p>
     <p id="puzzleNumber" class="small text-muted mb-3"></p>
 
