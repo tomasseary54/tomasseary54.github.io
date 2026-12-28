@@ -72,6 +72,11 @@ canvas {
   .title-letter > span {
     animation: title-fade-in 480ms ease-in-out var(--swap-delay) both;
   }
+
+  .title-intro-paused .title-letter::before,
+  .title-intro-paused .title-letter > span {
+    animation-play-state: paused;
+  }
 }
 
 @keyframes title-type {
@@ -90,6 +95,11 @@ canvas {
 
 #result > div {
   margin-top: 0.5rem;
+}
+
+.credits-summary {
+  width: fit-content;
+  cursor: pointer;
 }
 
 #suggestionsBox {

@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='0.9.19';
+const APP_VERSION='0.9.22';
 const START_DATE='2025-06-09';
 const SHARE_URL='https://controldle.com';
 const RESULTS_KEY='controldle2.results';
@@ -486,17 +486,29 @@ function refreshDay() {
   if (allCouncils.length) initGame();
   return true;
 }
+function setupHelpAndTitle() {
+  const help = el('helpModal');
+  const startTitle = () => el('siteTitle').classList.remove('title-intro-paused');
+  help.addEventListener('hidden.bs.modal', () => {
+    startTitle();
+    writeJSON('controldle.helpSeen', true);
+  });
+  const showHelpOnEntry = !readJSON('controldle.helpSeen', false)
+    && !getPlayerName()
+    && !readJSON('controldleScore', []).length;
+  if (showHelpOnEntry && typeof bootstrap !== 'undefined') {
+    bootstrap.Modal.getOrCreateInstance(help).show();
+  } else {
+    startTitle();
+  }
+}
 document.addEventListener('DOMContentLoaded',()=>{
+  setupHelpAndTitle();
   el('puzzleNumber').textContent=`#${currentDay.puzzle}`;updateProfileUI();
   el('guessInput').addEventListener('input',event=>showSuggestions(event.target.value));
   el('guessInput').addEventListener('keydown', handleGuessKey);
   el('submitButton').addEventListener('click',checkGuess);el('usernameForm').addEventListener('submit',submitUsername);el('shareButton').addEventListener('click',shareResult);
   el('achievementsButton').addEventListener('click',()=>bootstrap.Modal.getOrCreateInstance(el('achievementsModal')).show());
-  const help = el('helpModal');
-  help.addEventListener('hidden.bs.modal', () => writeJSON('controldle.helpSeen', true));
-  if (!readJSON('controldle.helpSeen', false) && !getPlayerName() && !readJSON('controldleScore', []).length) {
-    bootstrap.Modal.getOrCreateInstance(help).show();
-  }
   document.addEventListener('click',event=>{if(!event.target.closest('.position-relative'))hideSuggestions()});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
   window.addEventListener('pageshow', refreshDay);
