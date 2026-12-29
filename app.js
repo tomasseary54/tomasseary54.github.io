@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION='0.9.23';
+const APP_VERSION='0.9.24';
 const START_DATE='2025-06-09';
 const SHARE_URL='https://controldle.com';
 const RESULTS_KEY='controldle2.results';
@@ -55,52 +55,80 @@ function getPlayerResults(name=getPlayerName()){
   return[...firstByPuzzle.values()].sort((a,b)=>a.puzzle-b.puzzle);
 }
 function getUnlockStore(){return readJSON(UNLOCKS_KEY,{})}
-function getPlayerUnlocks(name=getPlayerName()){return getUnlockStore()[normaliseName(name)]||{}}
+function getPlayerUnlocks(name = getPlayerName(), store = getUnlockStore()) {
+  const player = normaliseName(name);
+  return Object.hasOwn(store, player) ? store[player] : {};
+}
 
-function calculateAchievementState(results){
-  const earned={},seenScores=new Set();
-  let participationRun=0,safeRun=0,onesRun=0,bestParticipation=0,bestSafe=0,bestOnes=0,bestNoc=0,leaderProgress=0;
-  const award=(id,result)=>{if(!earned[id])earned[id]=result.date};
-  results.forEach((result,index)=>{
-    const previous=results[index-1],consecutive=previous&&result.puzzle===previous.puzzle+1,score=result.score;
+function calculateAchievementState(results) {
+  const earned = {};
+  const seenScores = new Set();
+  let participationRun = 0, safeRun = 0, onesRun = 0;
+  let bestParticipation = 0, bestSafe = 0, bestOnes = 0, bestNoc = 0;
+  let leaderTotal = 0, bestLeaderAverage = null;
+  const leaderPoints = score => score === 'X' ? 7 : Number(score);
+  const award = (id, result) => { earned[id] ??= result.date; };
+
+  results.forEach((result, index) => {
+    const previous = results[index - 1];
+    const consecutive = previous && result.puzzle === previous.puzzle + 1;
+    const score = result.score;
     seenScores.add(String(score));
-    participationRun=consecutive?participationRun+1:1;
-    safeRun=score!=='X'?(consecutive?safeRun+1:1):0;
-    onesRun=score===1?(consecutive?onesRun+1:1):0;
-    bestParticipation=Math.max(bestParticipation,participationRun);bestSafe=Math.max(bestSafe,safeRun);bestOnes=Math.max(bestOnes,onesRun);
-    if(score===1)award('first-past-post',result);
-    if(onesRun>=7)award('landslide',result);
-    if(participationRun>=35)award('long-campaign',result);
-    if(safeRun>=30)award('safe-seat',result);
-    if(index+1>=100)award('council-anorak',result);
-    if(index+1>=365)award('career-politician',result);
-    if(score===6)award('narrow-majority',result);
-    if(score===1&&consecutive&&previous.score==='X')award('political-comeback',result);
-    if(seenScores.size===7)award('swing-voter',result);
-    if(score==='X')award('local-government-reorganisation',result);
-    const rolling=results.slice(0,index+1).filter(item=>item.puzzle>=result.puzzle-6&&item.score==='X').length;
-    bestNoc=Math.max(bestNoc,rolling);if(rolling>=4)award('no-overall-control',result);
-    if(index>=29){
-      const window=results.slice(index-29,index+1),isConsecutive=window[29].puzzle-window[0].puzzle===29;
-      if(isConsecutive){leaderProgress=30;const average=window.reduce((sum,item)=>sum+(item.score==='X'?7:Number(item.score)),0)/30;if(average<=2)award('council-leader',result)}
-    }else leaderProgress=Math.max(leaderProgress,participationRun);
+    participationRun = consecutive ? participationRun + 1 : 1;
+    safeRun = score !== 'X' ? (consecutive ? safeRun + 1 : 1) : 0;
+    onesRun = score === 1 ? (consecutive ? onesRun + 1 : 1) : 0;
+    bestParticipation = Math.max(bestParticipation, participationRun);
+    bestSafe = Math.max(bestSafe, safeRun);
+    bestOnes = Math.max(bestOnes, onesRun);
+
+    if (score === 1) award('first-past-post', result);
+    if (onesRun >= 7) award('landslide', result);
+    if (participationRun >= 35) award('long-campaign', result);
+    if (safeRun >= 30) award('safe-seat', result);
+    if (index + 1 >= 100) award('council-anorak', result);
+    if (index + 1 >= 365) award('career-politician', result);
+    if (score === 6) award('narrow-majority', result);
+    if (score === 1 && consecutive && previous.score === 'X') award('political-comeback', result);
+    if (seenScores.size === 7) award('swing-voter', result);
+    if (score === 'X') award('local-government-reorganisation', result);
+
+    const losses = results.slice(Math.max(0, index - 6), index + 1)
+      .filter(item => item.puzzle >= result.puzzle - 6 && item.score === 'X').length;
+    bestNoc = Math.max(bestNoc, losses);
+    if (losses >= 4) award('no-overall-control', result);
+
+    leaderTotal += leaderPoints(score);
+    if (index >= 30) leaderTotal -= leaderPoints(results[index - 30].score);
+    if (participationRun >= 30) {
+      const average = leaderTotal / 30;
+      bestLeaderAverage = Math.min(bestLeaderAverage ?? average, average);
+      if (leaderTotal <= 60) award('council-leader', result);
+    }
   });
-  const progress={
-    'first-past-post':{value:earned['first-past-post']?1:0,target:1},landslide:{value:Math.min(bestOnes,7),target:7},
-    'long-campaign':{value:Math.min(bestParticipation,35),target:35},'safe-seat':{value:Math.min(bestSafe,30),target:30},
-    'council-anorak':{value:Math.min(results.length,100),target:100},'career-politician':{value:Math.min(results.length,365),target:365},
-    'narrow-majority':{value:earned['narrow-majority']?1:0,target:1},'no-overall-control':{value:Math.min(bestNoc,4),target:4},
-    'political-comeback':{value:earned['political-comeback']?1:0,target:1},'swing-voter':{value:seenScores.size,target:7},
-    'local-government-reorganisation':{value:earned['local-government-reorganisation']?1:0,target:1},'council-leader':{value:Math.min(leaderProgress,30),target:30}
+  const capped = (value, target) => ({value: Math.min(value, target), target});
+  const once = id => capped(Number(Boolean(earned[id])), 1);
+  const progress = {
+    'first-past-post': once('first-past-post'),
+    landslide: capped(bestOnes, 7),
+    'long-campaign': capped(bestParticipation, 35),
+    'safe-seat': capped(bestSafe, 30),
+    'council-anorak': capped(results.length, 100),
+    'career-politician': capped(results.length, 365),
+    'narrow-majority': once('narrow-majority'),
+    'no-overall-control': capped(bestNoc, 4),
+    'political-comeback': once('political-comeback'),
+    'swing-voter': capped(seenScores.size, 7),
+    'local-government-reorganisation': once('local-government-reorganisation'),
+    'council-leader': {...capped(bestParticipation, 30), bestAverage: bestLeaderAverage}
   };
-  return{earned,progress};
+  return {earned, progress};
 }
 
 function syncPermanentUnlocks(name){
   const player=normaliseName(name);if(!player)return[];
-  const store=getUnlockStore(),existing=store[player]||{},calculated=calculateAchievementState(getPlayerResults(name)).earned;
+  const store=getUnlockStore(),existing=getPlayerUnlocks(name,store),calculated=calculateAchievementState(getPlayerResults(name)).earned;
   const fresh=achievements.filter(item=>calculated[item.id]&&!existing[item.id]);
-  store[player]={...calculated,...existing};writeJSON(UNLOCKS_KEY,store);return fresh;
+  writeJSON(UNLOCKS_KEY,{...store,[player]:{...calculated,...existing}});return fresh;
 }
 function saveResult(score,name){
   const cleanName=name.trim().replace(/\s+/g,' '),player=normaliseName(cleanName);if(!player)return{saved:false,fresh:[]};
@@ -274,29 +302,46 @@ function updateProfileUI(){
   const legacyHistory = el('legacyScoreHistory');
   legacyHistory.hidden = !legacy.length;
   legacyHistory.textContent = legacy.length ? `Older scores on this browser: ${legacy.join(', ')}` : '';
-  el('headerAchievementCount').textContent=`${Object.keys(unlocks).length}/12`;renderAchievements();
+  renderAchievements(results, unlocks);
 }
-function renderAchievements(){
-  const name=getPlayerName(),unlocks=getPlayerUnlocks(name),state=calculateAchievementState(getPlayerResults(name)),count=Object.keys(unlocks).length;
+function achievementProgressLabel(item, progress, unlocked = false) {
+  const fraction = `${unlocked ? progress.target : progress.value}/${progress.target}`;
+  if (item.id !== 'council-leader') return fraction;
+  if (progress.bestAverage === null) return `${fraction} consecutive days`;
+  return `30 consecutive days · Best average ${progress.bestAverage.toFixed(2)}`;
+}
+function renderAchievements(results, unlocks) {
+  const {progress} = calculateAchievementState(results);
+  const count = achievements.filter(item => unlocks[item.id]).length;
+  el('headerAchievementCount').textContent=`${count}/12`;
   el('achievementCount').textContent=`${count}/12`;
   el('achievementProgress').style.width=`${count/12*100}%`;
   el('achievementMeter').setAttribute('aria-valuenow',count);
   el('achievementGrid').innerHTML='';
   el('achievementDetail').hidden=true;
   achievements.forEach(item=>{
-    const unlocked=Boolean(unlocks[item.id]),progress=state.progress[item.id];
+    const unlocked = Boolean(unlocks[item.id]);
+    const itemProgress = progress[item.id];
+    const label = unlocked ? 'Unlocked' : achievementProgressLabel(item, itemProgress);
     const button=document.createElement('button');
     button.type='button';
     button.className=`btn btn-outline-secondary d-flex align-items-start gap-2 text-start achievement-card ${unlocked ? 'is-unlocked' : 'locked'}`;
-    button.innerHTML=`<span class="achievement-icon fs-4" aria-hidden="true">${item.emoji}</span><span><strong class="d-block">${item.name}</strong><span class="d-block small">${item.requirement}</span><span class="d-block small mt-1">${unlocked?'Unlocked':`${progress.value}/${progress.target}`}</span></span>`;
-    button.addEventListener('click',()=>showAchievementDetail(item,unlocks[item.id],progress));
+    button.innerHTML=`
+      <span class="achievement-icon fs-4" aria-hidden="true">${item.emoji}</span>
+      <span>
+        <strong class="d-block">${item.name}</strong>
+        <span class="d-block small">${item.requirement}</span>
+        <span class="d-block small mt-1">${label}</span>
+      </span>`;
+    button.addEventListener('click',()=>showAchievementDetail(item,unlocks[item.id],itemProgress));
     el('achievementGrid').appendChild(button);
   });
 }
 function showAchievementDetail(item,unlockDate,progress){
   el('achievementDetail').classList.toggle('is-unlocked', Boolean(unlockDate));
   el('achievementDetailTitle').textContent=item.name;
-  el('achievementDetailBody').innerHTML=`<p>${item.requirement}</p><p class="mb-0"><strong>Progress: ${unlockDate ? progress.target : progress.value}/${progress.target}</strong>${unlockDate ? ` · Unlocked ${formatDate(unlockDate)}` : ''}</p>`;
+  const label = achievementProgressLabel(item, progress, Boolean(unlockDate));
+  el('achievementDetailBody').innerHTML=`<p>${item.requirement}</p><p class="mb-0"><strong>Progress: ${label}</strong>${unlockDate ? ` · Unlocked ${formatDate(unlockDate)}` : ''}</p>`;
   el('achievementDetail').hidden=false;
   el('achievementDetail').focus();
 }
